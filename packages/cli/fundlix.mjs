@@ -17,6 +17,14 @@ const demoGuide = `Try a synthetic example offline (no API key, database or mode
 The two household examples print JSON only. For career-break, read maxMonths and
 firstFailure.failed. For retirement-pause, compare steady, paused and extraGapCents.`;
 
+const dataGuide = `Read one local observation; no model, API key or market-data request.
+  fundlix data           Save the bundled synthetic observation
+  fundlix data FILE      Read a local observation JSON file
+  fundlix read RUN_ID    Reopen that saved result from the same directory
+
+The synthetic example is not a live quote. Copy runId from the JSON output.
+Data is optional. To run the example, install @fundlix/cli with --include=optional.`;
+
 const [command, ...args] = process.argv.slice(2);
 const jsonErrors =
   args.at(-1) === '--json' &&
@@ -49,6 +57,11 @@ try {
       break;
     }
     case 'data':
+      if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
+        if (jsonErrors) throw new InvalidUsage();
+        console.log(dataGuide);
+        break;
+      }
       if (args.length > 1) throw new InvalidUsage('Usage: fundlix data [FILE]');
       console.log(JSON.stringify(await observe(args[0])));
       break;
@@ -164,7 +177,8 @@ try {
   demo --list                          List example IDs as JSON
   demo [--case ID | --observe DIR]     Run or inspect an offline example
   doctor                               Check Node and Data availability
-  data [FILE] | read ID                Save or read a local observation
+  data [FILE] | data --help           Save or learn to reopen a local observation
+  read RUN_ID                          Reopen a saved local observation
   init --project DIR [--config FILE]   Create a research project
   ask --project DIR --run ID --question FILE|- --approve-provider --approve-data --approve-cost
   runs --project DIR                   List local research Run IDs

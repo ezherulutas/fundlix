@@ -84,6 +84,14 @@ npm exec --yes --ignore-scripts --package="$FUNDLIX_CLI_TARBALL" -- fundlix demo
 npm install -g --ignore-scripts "$FUNDLIX_CLI_TARBALL"
 ```
 
+## Try one local Data observation / 试读一条本地数据
+
+Run `fundlix data` after installation. It uses the bundled **synthetic** observation rather than a market quote. It needs no API key or model. Copy the `runId` from the JSON and use `fundlix read RUN_ID` in the same directory to open the saved result without reading the source again. Use `fundlix data FILE` to supply local observation JSON. If Data was omitted, reinstall the same CLI version with `--include=optional`.
+
+安装后执行 `fundlix data`。它读取随包的**合成**样例，不查实时行情、不调用模型，也不用密钥。复制输出里的 `runId`，在同一目录运行 `fundlix read RUN_ID`，即可回读同一份记录，不重新取数。换自己的 JSON 时用 `fundlix data FILE`；若安装时省略了可选的 Data 包，用 `--include=optional` 重装同一版本。
+
+`fundlix data --help` shows this path in newer builds, even if optional Data is not installed. The two basic commands above do not depend on that help flag. / 新版可用 `fundlix data --help` 找到这条路径，即使没装可选的 Data 包也能看帮助；上述两个基本命令不依赖此帮助参数。
+
 ## Research / 研究项目
 
 **Bring your own PDF / 使用自己的 PDF：** Start with the [no-key first-PDF guide](https://github.com/hpoenixf/fundlix/blob/main/docs/research-cli-start.md#first-pdf). It registers one trusted text-layer file locally, shows the selection digest and lets you reopen the queued Run. It sends no model request and does not produce an answer. The `fundlix ask` shortcut below is text-only; follow the guide’s separate authorization steps if you choose to send a PDF for research.
