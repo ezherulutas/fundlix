@@ -57,6 +57,21 @@ No key, live model, or personal data. The command prints JSON without writing a 
 Redirect stdout to save it. 没有模型调用，不读取个人账本；可将输出重定向到文件。
 If your installed version does not list `career-break` in `demo --list`, it predates this example.
 
+### What does one year of missed savings cost? / 第一年停存，退休时还差多少？
+
+```sh
+fundlix demo --case retirement-pause
+```
+
+A fictional 50-year-old saves CNY 3,000 a month until 60. With zero return and inflation,
+the shortfall is CNY 240,000. Skip months 1–12 and it is CNY 276,000. Check `missedMonths`
+and `monthlySavingCents`: the extra CNY 36,000 is twelve missed deposits, not living costs
+or market losses. `source.sha256` identifies the bundled fixture file. No key or saved Run.
+
+同一个合成家庭，连续存 120 个月，缺口是 24 万元；首年停存，从第 13 个月恢复，
+缺口是 27.6 万元。差额来自少存的 12 笔，不是生活费或市场亏损。金额字段以分计，
+`extraGapCents` 的 3600000 即 3.6 万元。如果 `demo --list` 没有这个例子，说明安装版本还不支持。
+
 ## Try a reviewed local tarball / 试用本地验收包
 
 Point `FUNDLIX_CLI_TARBALL` at the reviewed file. 先把这个变量设为已核对的本地包绝对路径，不从 npm 选择候选包。
