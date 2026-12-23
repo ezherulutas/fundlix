@@ -6,6 +6,7 @@ import type { PdfSnapshot } from '../pdf/input.mts';
 import { ORIGINAL_READ_OUTCOME } from '../web/original-read-outcome.mts';
 import type { FrozenTask } from './contracts.mts';
 import { fail } from './record-shape.mts';
+import { ownerEvidenceGuidance } from './owner-evidence.mts';
 import { visualInstructions } from './selected-scan.mts';
 
 // Build the same model-facing question for task execution and child inspection.
@@ -73,15 +74,19 @@ export function frozenTaskQuestion(definition: FrozenTask, sources: QuestionSour
   }
   if (definition.sourceManifestSha256 === null) {
     const c = definition.config.ownerConnectivity;
+    // A historical explicit task-time profile also has a clock. Preserve its original question bytes.
+    const ownerClock =
+      definition.taskTime && !definition.config.capabilities?.includes('task-time');
+    const request = definition.question + (ownerClock ? ownerEvidenceGuidance(definition) : '');
     if (!c && !definition.ownerData)
       return (
-        definition.question +
+        request +
         (definition.ownerMemoryCaptureBinding
           ? '\n\nNo external sources, web access, or current market prices were supplied. A bounded memory proposal tool, when present, concerns only the newest user message and is not a source. Answer directly where general knowledge suffices and do not invent citations or recent facts.'
           : '\n\nNo external sources, web access, current market prices, or analysis tools were supplied. Answer the question directly where general knowledge suffices. For recent facts or prices that cannot be verified, state that limitation; do not invent citations, quotes or market events.')
       );
     return (
-      definition.question +
+      request +
       '\n\nNo local documents or sample sources are attached. Answer directly using general knowledge where appropriate.' +
       (definition.ownerData === 'fundlix-owner-sources@1'
         ? ' For financial data use search_data (empty text lists enabled sources), describe_data and query_data. Select only the requested dates and instruments. Cite returned dates, units, basis and sources. Treat unavailable or missing values as unknown. For owner-only sources direct the user to 选工具 → Fundlix Data 直接查询. Never infer private values or send them to another service.'
@@ -94,9 +99,11 @@ export function frozenTaskQuestion(definition: FrozenTask, sources: QuestionSour
       (definition.ownerEvidenceReadRevision === ORIGINAL_READ_OUTCOME
         ? ' An original-read citation verifies only the stated page or excerpt. A link-only source does not support a claim. Continue from verified materials when another source fails. Explain any missing evidence in plain language. Request at most one new read only if retryAllowed is true.'
         : '') +
-      (c?.search
-        ? ' Use public_web_search for public discovery when needed; send public keywords only, not confidential details.'
-        : ' No web search is authorized.') +
+      (c?.search && ownerClock && c.search !== 'exa-public-preview'
+        ? ' The explicitly configured discovery provider is not the free public preview. Use it only within its existing authorization and budget; do not add a paid fallback.'
+        : c?.search
+          ? ' Use public_web_search for public discovery when needed; send public keywords only, not confidential details.'
+          : ' No web search is authorized.') +
       (c?.searchAlternates
         ? ' Start with the free search. Only choose a listed paid search tool when that successful lookup leaves a material evidence gap; never use a paid tool to work around a blocked, quota-limited, unauthorized, or failed free request.'
         : '') +
