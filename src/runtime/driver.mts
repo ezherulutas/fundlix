@@ -40,7 +40,7 @@ import {
 import { RESEARCH_CONTROL } from './product-contract.mts';
 import { projectTurnTools } from './turn-tools.mts';
 import { finalizeFromOriginals } from './protected-final-originals.mts';
-import { currentOwnerRequest } from '../conversation/owner-context.mts';
+import { currentOwnerRequest } from '../human/owner-request.mts';
 import {
   readResearchNeeds,
   researchNeedsInstruction

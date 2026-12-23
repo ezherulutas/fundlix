@@ -74,7 +74,7 @@ import {
   DAILY_TOOL_MAX,
   complexFiling
 } from './control-policy.mts';
-import { currentOwnerRequest } from '../conversation/owner-context.mts';
+import { currentOwnerRequest } from '../human/owner-request.mts';
 import {
   inputChartChoice,
   hasSuppliedChartData,

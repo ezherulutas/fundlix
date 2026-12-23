@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { importProjectSources } from '../src/research-project/sources.mts';
 import { submitConversationMessage } from '../src/conversation/service.mts';
 import { startLocalGui } from '../src/gui-host/server.mts';
-import { buildOwnerFollowupQuestion } from '../src/conversation/owner-context.mts';
+import {
+  buildOwnerFollowupQuestion,
+  currentOwnerRequest
+} from '../src/conversation/owner-context.mts';
 
 test('wire context stays bounded, UTF-8 intact, chronological, with current request exact', () => {
   const turns = Array.from({ length: 4 }, (_, i) => ({
@@ -23,6 +26,23 @@ test('wire context stays bounded, UTF-8 intact, chronological, with current requ
   assert.ok(frame.previousTurns.every((t) => t.answerTruncated && !t.answer.includes('\uFFFD')));
   assert.equal(buildOwnerFollowupQuestion('\\'.repeat(12000), turns), '\\'.repeat(12000));
   assert.equal(buildOwnerFollowupQuestion('hello', []), 'hello');
+});
+
+test('only a valid owner follow-up frame changes the current request', () => {
+  const turn = { question: 'old question', answer: 'historical answer' };
+  const request = '这个月现金还够吗？';
+  const packet = buildOwnerFollowupQuestion(request, [turn]);
+  const prefix = packet.slice(0, packet.indexOf('\n') + 1);
+  assert.equal(currentOwnerRequest(packet), request);
+  for (const input of [
+    request,
+    JSON.stringify({ request, previousTurns: [turn] }),
+    prefix + 'incomplete',
+    prefix + 'null',
+    prefix + JSON.stringify({ request: 12, previousTurns: [] }),
+    prefix + JSON.stringify({ request, previousTurns: 'not a history' })
+  ])
+    assert.equal(currentOwnerRequest(input), input);
 });
 
 test('GUI followups use only original same-conversation completed user/answer facts; replay and reads do not dispatch', async (t) => {

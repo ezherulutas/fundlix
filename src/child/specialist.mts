@@ -4,7 +4,7 @@ import type { Call, Claim } from '../session/contracts.mts';
 import type { HostSnapshot, ToolExtension, DispatchContext } from '../tools/host-contract.mts';
 import type { ChildRun } from './execution-readback.mts';
 import type { ChildMethod } from './runner.mts';
-import { childBindings } from './execution-readback.mts';
+import { childBindings } from './binding-scope.mts';
 
 type ScopeInput = {
   question?: unknown;

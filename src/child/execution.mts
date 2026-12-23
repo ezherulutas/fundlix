@@ -55,8 +55,8 @@ type Job = {
 };
 type ChildLookup = { childRunId: string; waitMs?: number };
 
+import { childBindings } from './binding-scope.mts';
 import {
-  childBindings,
   parentAuthority,
   originalCall,
   requestedScope,
