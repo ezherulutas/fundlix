@@ -1,3 +1,4 @@
+import { childBindings } from '../src/child/binding-scope.mts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLAIM_COMPARISON_METHOD, childMethodQuestion } from '../src/child/runner.mts';
@@ -61,4 +62,21 @@ test('new projection accepts full multilingual task and more than historical two
 });
 test('unknown projection cannot silently choose a new prompt', () => {
   assert.throws(() => childMethodQuestion({ ...input, projection: 'model-invented' }));
+});
+
+test('child binding inheritance strips only the exact main publication adapter', () => {
+  const keep = { id: 'publication', version: 'publication@2' };
+  const gateway = { mode: 'fixture' };
+  const plugins = [];
+  const original = {
+    gateway,
+    plugins,
+    adapters: [{ version: 'publication@1', id: 'publication' }, keep]
+  };
+  const derived = childBindings(original);
+  assert.deepEqual(derived.adapters, [keep]);
+  assert.equal(derived.adapters[0], keep);
+  assert.equal(derived.gateway, gateway);
+  assert.equal(derived.plugins, plugins);
+  assert.equal(original.adapters.length, 2);
 });
