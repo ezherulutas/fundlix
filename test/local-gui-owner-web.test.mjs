@@ -115,6 +115,12 @@ test('owner can enable explicitly bound search/read on an existing Project; frag
       toolResults = body.messages.filter((m) => m.role === 'tool');
     assert.ok(body.messages[0].content.startsWith('金价下跌的常见原因和近期行情？'));
     assert.doesNotMatch(body.messages[0].content, /Alpha ETF|Beta ETF/);
+    const clocks = body.messages.filter(
+      (m) => m.role === 'system' && m.content.startsWith('Task time (trusted')
+    );
+    assert.equal(clocks.length, 1);
+    assert.match(clocks[0].content, /"taskDate":"\d{4}-\d{2}-\d{2}"/);
+    assert.match(body.messages[0].content, /free public search and read a relevant original/);
     assert.deepEqual(
       body.tools.map((x) => x.function.name),
       ['public_web_read', 'public_web_continue', 'public_web_search']

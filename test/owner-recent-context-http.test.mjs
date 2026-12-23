@@ -288,8 +288,11 @@ test('owner-gated localhost A/B runs normal app history, Admission and native en
   }
   const prompt = '延续我今天在别处定过的青屿项目安排：明天做什么？只给四个字，没依据只答 UNKNOWN。';
   slots.add(keyed(onId, 'pair'));
+  // Contrast only the reference feature; both branches get the same admission instant.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const off = await turn(offId, 'pair', prompt);
   const on = await turn(onId, 'pair', prompt);
+  t.mock.timers.reset();
   assert.match(off.body, /UNKNOWN/u);
   assert.match(on.body, /核查页码/u);
   assert.equal(wire.length, 4);
