@@ -51,6 +51,12 @@ const optional = 'isolated/lib/node_modules/@fundlix/cli/node_modules/@fundlix/d
 if (existsSync(optional)) renameSync(optional, optional + '.held');
 assert.equal(JSON.parse(run(standalone, 'doctor')).data, false);
 assert.equal(spawnSync(standalone, ['data']).status, 1);
+const dataHelp = run(standalone, 'data', '--help');
+assert.equal(run(standalone, 'data', '-h'), dataHelp);
+assert.match(dataHelp, /bundled synthetic observation/);
+assert.match(dataHelp, /fundlix read RUN_ID/);
+assert.match(dataHelp, /--include=optional/);
+assert.equal(existsSync('runs'), false);
 const demoHelp = run(standalone, 'demo', '--help');
 assert.equal(run(standalone, 'demo', '-h'), demoHelp);
 assert.match(demoHelp, /fundlix demo --case career-break/);
@@ -90,6 +96,10 @@ const save = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2)
 const help = run(cli, '--help');
 assert.equal(run(cli, '-h'), help);
 const readme = readFileSync('node_modules/@fundlix/cli/README.md', 'utf8');
+assert.equal(run(cli, 'data', '--help'), dataHelp);
+assert.match(help, /data --help/);
+assert.match(readme, /fundlix data --help/);
+assert.match(readme, /fundlix read RUN_ID/);
 assert(readme.split('\n').includes(`cli_version="${pack.version}"`));
 assert(!readme.includes('@pack-version'));
 const firstPdfGuide =
