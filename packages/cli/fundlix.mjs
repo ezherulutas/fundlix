@@ -174,6 +174,10 @@ try {
 
 ${demoGuide}
 
+Have a trusted text-layer PDF? Start locally with no key or model request.
+https://github.com/hpoenixf/fundlix/blob/main/docs/research-cli-start.md#first-pdf
+This prepares a Run, not an answer. The ask shortcut does not attach a PDF.
+
 Ask can incur charges. Use ETF_OPENAI_API_KEY for the default project.
 Use --key-stdin only with a question file. Research results are JSON by default.`);
       break;
