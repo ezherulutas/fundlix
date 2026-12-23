@@ -206,6 +206,47 @@ test('unknown currencies, late disclosure, ambiguous share class and absent hold
   assert.equal(result.mode, 'goals-only');
   assert.equal(result.total, undefined);
 });
+test('missing valuations keep each requested goal scenario distinct from confirmed zero holdings', async () => {
+  const raw = await sample.risk();
+  const snapshot = await sample.holdings();
+  const { digest, inspectPortfolioInput } = await import('../src/portfolio-ledger/model.mts');
+  async function review(input) {
+    const normalized = inspectPortfolioInput(input).input;
+    const versionId = 'portfolio:' + digest(normalized);
+    return goalRisk({ ...raw, version: versionId }, async () => ({
+      ...snapshot,
+      input: normalized,
+      versionId
+    }));
+  }
+  const missing = structuredClone(snapshot.input);
+  for (const account of missing.accounts) {
+    for (const p of account.positions) p.valueCents = null;
+    account.declaredTotalCents = null;
+  }
+  const uncertain = await review(missing);
+  assert.equal(uncertain.total, null);
+  const [education, retirement] = uncertain.targets;
+  assert.equal(education.baselineGapCents, null);
+  assert.deepEqual(education.scenarios, [
+    { id: 'stress', postGapCents: null, delayMonths: null, gapChangeCents: null }
+  ]);
+  assert.deepEqual(retirement.scenarios, [
+    { id: 'stress', postGapCents: 80000, delayMonths: null, gapChangeCents: 0 }
+  ]);
+  const empty = structuredClone(snapshot.input);
+  for (const account of empty.accounts) {
+    account.positions = [];
+    account.declaredTotalCents = 0;
+  }
+  const confirmed = await review(empty);
+  assert.equal(confirmed.targets[0].baselineGapCents, 140000);
+  assert.deepEqual(confirmed.targets[0].scenarios, [
+    { id: 'stress', postGapCents: 140000, delayMonths: 14, gapChangeCents: 0 }
+  ]);
+  raw.scenarios.push(raw.scenarios[0]);
+  await assert.rejects(review(missing), /INVALID_PORTFOLIO_SCENARIOS/);
+});
 test('market mismatches and incomplete statements never yield a whole portfolio estimate', async () => {
   const raw = await sample.risk();
   raw.compositions[0].market = 'SSE';

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { compareEtfSnapshots } from '../etf-compare.mts';
-import { analyzePortfolioScenarios } from '../../portfolio-ledger/scenarios.mts';
+import {
+  analyzePortfolioScenarios,
+  validatePortfolioScenarios
+} from '../../portfolio-ledger/scenarios.mts';
 import { identity, type FundKey } from '../../portfolio-ledger/interests.mts';
 import type { PortfolioVersion } from '../../portfolio-ledger/model.mts';
 import type { FundHolding } from '../../portfolio-ledger/portfolio-look-through.mts';
@@ -152,6 +155,10 @@ export async function goalRisk(raw: unknown, read: Reader) {
   });
   const declared = v.input.complete && rows.every((r) => r.complete);
   const total = calculate([...merged.values()], declared);
+  // Even an unvalued statement has requested scenarios. A missing dedicated balance
+  // makes its goal unknown; it must not hide a different goal funded by cash alone.
+  const requestedScenarios =
+    total?.comparisons ?? (data.scenarios.length ? validatePortfolioScenarios(data.scenarios) : []);
   const targets = data.budgets.map((b) => {
     const commitment = goals.input.commitments.find((c) => c.id === b.goal && !c.inBudget);
     if (!commitment || commitment.due < asOf) throw Error('Unknown or past goal');
@@ -166,7 +173,7 @@ export async function goalRisk(raw: unknown, read: Reader) {
     const baseline = complete
       ? gap(usable.reduce((n, r) => n + (r.report?.totalValueCents ?? 0), 0))
       : null;
-    const scenarios = (total?.comparisons ?? []).map((s, i) => {
+    const scenarios = requestedScenarios.map((s, i) => {
       const known =
         complete && usable.every((r) => !r.report || r.report.comparisons[i].status === 'complete');
       const post = known
