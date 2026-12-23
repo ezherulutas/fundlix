@@ -1,4 +1,5 @@
 import { checkResearch } from './check-research.mjs';
+import { checkFirstPdf } from './check-first-pdf.mjs';
 import { checkErrors } from './check-errors.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -18,6 +19,8 @@ const run = (bin, ...args) => execFileSync(bin, args, { encoding: 'utf8' }).trim
 const revision = run('git', 'rev-parse', 'HEAD');
 const out = run(process.execPath, 'packages/cli/build.mjs');
 const preview = join(process.cwd(), 'dist', 'cli-preview');
+const pdfFixture = join(process.cwd(), 'fixtures', 'financial-report', 'orion-fy2025.pdf');
+assert.match(readFileSync('docs/research-cli-start.md', 'utf8'), /<a id="first-pdf"><\/a>/);
 const dir = mkdtempSync(join(tmpdir(), 'fundlix-cli-'));
 console.log('Smoke artifacts', dir);
 process.chdir(dir);
@@ -89,6 +92,13 @@ assert.equal(run(cli, '-h'), help);
 const readme = readFileSync('node_modules/@fundlix/cli/README.md', 'utf8');
 assert(readme.split('\n').includes(`cli_version="${pack.version}"`));
 assert(!readme.includes('@pack-version'));
+const firstPdfGuide =
+  'https://github.com/hpoenixf/fundlix/blob/main/docs/research-cli-start.md#first-pdf';
+assert(help.includes(firstPdfGuide));
+assert.match(help, /no key or model request/);
+assert.match(help, /prepares a Run, not an answer/);
+assert(readme.includes(firstPdfGuide));
+assert.match(readme, /It sends no model request and does not produce an answer/);
 assert(readme.includes('--package="@fundlix/cli@${cli_version}"'));
 assert(readme.includes('--package="$FUNDLIX_CLI_TARBALL"'));
 for (const guide of [help, readme]) {
@@ -119,6 +129,7 @@ for (const item of [...selected.cases, ...demo.cases]) {
 assert.match(run(cli, 'research', '--help'), /project init/);
 assert.equal(spawnSync(cli, ['demo', '--live']).status, 2);
 assert.equal(spawnSync(cli, ['data', 'missing.json']).status, 1);
+checkFirstPdf(cli, pdfFixture);
 checkResearch(cli);
 const row = json('data', '--json');
 assert(row.synthetic);

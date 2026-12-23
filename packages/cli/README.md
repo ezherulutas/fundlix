@@ -86,6 +86,10 @@ npm install -g --ignore-scripts "$FUNDLIX_CLI_TARBALL"
 
 ## Research / 研究项目
 
+**Bring your own PDF / 使用自己的 PDF：** Start with the [no-key first-PDF guide](https://github.com/hpoenixf/fundlix/blob/main/docs/research-cli-start.md#first-pdf). It registers one trusted text-layer file locally, shows the selection digest and lets you reopen the queued Run. It sends no model request and does not produce an answer. The `fundlix ask` shortcut below is text-only; follow the guide’s separate authorization steps if you choose to send a PDF for research.
+
+[首份 PDF 离线指南](https://github.com/hpoenixf/fundlix/blob/main/docs/research-cli-start.md#first-pdf)会登记一份可信、带文字层的文件，显示清单摘要，并回读同一条待处理的 Run。不调用模型，也没有研究答案。下面的 `fundlix ask` 不带 PDF；需要发送材料时，按指南另行确认授权。
+
 `init` creates a local project using the bundled OpenAI Responses profile.
 Use `--config FILE` to supply your own supported profile. Creating a project,
 listing Run IDs, reading a saved answer and exporting it require no model call.
