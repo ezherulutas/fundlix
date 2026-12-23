@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { readProjectJson } from './project-json.mts';
 import { frozenTaskQuestion, reportDeliveryFor } from './frozen-question.mts';
-import { freezeOwnerClock } from './owner-evidence.mts';
+import { freezeOwnerClock, needsOwnerDate } from './owner-evidence.mts';
 import { canonical, fail, hex, integer, keys, object } from './record-shape.mts';
 import { isOpenAITextOnly, supportsOwnerFreeform, validateResearchConfig } from './config.mts';
 export { isOpenAITextOnly, supportsOwnerFreeform, validateResearchConfig };
@@ -2954,7 +2954,8 @@ export async function submitResearchTask({
       : sourceManifestSha256 === null &&
           supportsOwnerFreeform(config) &&
           !dailyBriefBudget &&
-          !geminiPublicSha256
+          !geminiPublicSha256 &&
+          (prior?.taskTime !== undefined || needsOwnerDate(currentOwnerRequest(question)))
         ? freezeOwnerClock(prior)
         : {}),
     ...(schedule ? { schedule: structuredClone(schedule) } : {})

@@ -74,9 +74,10 @@ export function frozenTaskQuestion(definition: FrozenTask, sources: QuestionSour
   }
   if (definition.sourceManifestSha256 === null) {
     const c = definition.config.ownerConnectivity;
-    // Absent on historical freeform Runs: preserve their authenticated question bytes.
-    const request =
-      definition.question + (definition.taskTime ? ownerEvidenceGuidance(definition) : '');
+    // A historical explicit task-time profile also has a clock. Preserve its original question bytes.
+    const ownerClock =
+      definition.taskTime && !definition.config.capabilities?.includes('task-time');
+    const request = definition.question + (ownerClock ? ownerEvidenceGuidance(definition) : '');
     if (!c && !definition.ownerData)
       return (
         request +
@@ -98,7 +99,7 @@ export function frozenTaskQuestion(definition: FrozenTask, sources: QuestionSour
       (definition.ownerEvidenceReadRevision === ORIGINAL_READ_OUTCOME
         ? ' An original-read citation verifies only the stated page or excerpt. A link-only source does not support a claim. Continue from verified materials when another source fails. Explain any missing evidence in plain language. Request at most one new read only if retryAllowed is true.'
         : '') +
-      (c?.search && definition.taskTime && c.search !== 'exa-public-preview'
+      (c?.search && ownerClock && c.search !== 'exa-public-preview'
         ? ' The explicitly configured discovery provider is not the free public preview. Use it only within its existing authorization and budget; do not add a paid fallback.'
         : c?.search
           ? ' Use public_web_search for public discovery when needed; send public keywords only, not confidential details.'

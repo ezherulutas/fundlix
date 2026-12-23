@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  buildOwnerFollowupQuestion,
+  currentOwnerRequest
+} from '../src/conversation/owner-context.mts';
 import { catalog } from '../src/data/owner-sources.mjs';
 import { projectTaskTime } from '../src/runtime/temporal.mts';
-import { freezeOwnerClock } from '../src/research-project/owner-evidence.mts';
+import { freezeOwnerClock, needsOwnerDate } from '../src/research-project/owner-evidence.mts';
 import { frozenTaskQuestion } from '../src/research-project/frozen-question.mts';
 
 const instant = '2026-12-23T16:01:00.000Z';
@@ -30,6 +34,25 @@ test('the host date is sealed once in the requested zone; old tasks never gain a
   assert.equal(daily.taskTime.tradingCalendar, undefined);
 });
 
+test('only time-sensitive current requests gain an implicit clock, never quoted chat history', () => {
+  for (const ask of [
+    '看看今天a股的情况',
+    '金价下跌的常见原因和近期行情？',
+    '明天星期几？',
+    'What changed this week?'
+  ])
+    assert.equal(needsOwnerDate(ask), true);
+  const ask = 'Read the public example for a small explanation.';
+  const follow = buildOwnerFollowupQuestion(ask, [
+    { question: '今天的收盘？', answer: '这不是今天的原始证据。' }
+  ]);
+  assert.equal(needsOwnerDate(currentOwnerRequest(follow)), false);
+  const wire = (at) =>
+    q(ask, undefined, undefined, needsOwnerDate(ask) ? freezeOwnerClock(undefined, 'UTC', at) : {});
+  assert.equal(wire('2026-12-20T23:59:59.000Z'), wire('2026-12-21T00:00:01.000Z'));
+  assert.equal(needsOwnerDate('比较 2026-12-10 和 2026-12-11 的收盘情况'), false);
+});
+
 test('a real fund close catalog is not index evidence: use only the configured public routes', () => {
   const sources = catalog({ wind: 'synthetic', hithink: 'synthetic' });
   const fund = sources.find((s) => s.handle === 'wind-close');
@@ -44,6 +67,8 @@ test('a real fund close catalog is not index evidence: use only the configured p
   const ask = '看看今天A股的情况';
   const open = q(ask, { web: true, search: 'exa-public-preview', searchAlternates: true }, data);
   assert.match(open, /metadata, not an observation/);
+  assert.match(open, /observation date, session and covered venues in the original body/);
+  assert.match(open, /earlier close, a midday update or a partial market/);
   assert.match(open, /free public search and read a relevant original/);
   assert.match(open, /not the index, the market or its breadth/);
   assert.match(open, /never send private holdings/);
@@ -70,6 +95,15 @@ test('explicit dates stay literal, missing tools stay unavailable, and frozen hi
   const ask = '比较 2026-12-10 和 2026-12-11 的收盘情况';
   const today = q(ask, undefined, undefined);
   assert.ok(today.startsWith(ask));
+  const historical = {
+    question: ask,
+    config: { capabilities: ['report', 'task-time'] },
+    sourceManifestSha256: null
+  };
+  assert.equal(
+    frozenTaskQuestion({ ...historical, ...daily }, {}),
+    frozenTaskQuestion(historical, {})
+  );
   assert.match(today, /Honor an explicit requested date/);
   assert.match(today, /Never ask the owner to supply today/);
   assert.match(today, /No external sources/);
