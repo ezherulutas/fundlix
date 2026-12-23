@@ -55,6 +55,22 @@ assert.equal(career.firstFailure.months, 5);
 assert.equal(career.firstFailure.remainingCashCny, '30000.00');
 assert.equal(career.firstFailure.gapIncreaseCents, '1500000');
 assert.deepEqual(career.firstFailure.failed, ['retirement-gap']);
+const pause = JSON.parse(run(standalone, 'demo', '--case', 'retirement-pause'));
+assert.equal(pause.mode, 'synthetic-calculation');
+assert.deepEqual(
+  [pause.currency, pause.unit, pause.monthlySavingCents],
+  ['CNY', 'cents', '300000']
+);
+assert.equal(pause.source.caseId, 'pension-bridge');
+assert.deepEqual([pause.steady.gapCents, pause.paused.gapCents], ['24000000', '27600000']);
+assert.deepEqual([pause.steady.paidSavingMonths, pause.paused.paidSavingMonths], [120, 108]);
+assert.deepEqual(
+  pause.missedMonths,
+  Array.from({ length: 12 }, (_, i) => i + 1)
+);
+assert.equal(BigInt(pause.extraGapCents), BigInt(pause.monthlySavingCents) * 12n);
+assert.equal(pause.assumptions.savingPause.livingCostsFundedSeparately, true);
+assert.equal(existsSync('runs'), false);
 assert.equal(JSON.parse(run(standalone, 'demo', '--case', 'T1')).cases[0].status, 'completed');
 const cli = 'node_modules/.bin/fundlix';
 run('npm', ...install, './' + pack.filename);
@@ -70,10 +86,12 @@ for (const guide of [help, readme]) {
   assert.match(guide, /fundlix demo --list/);
   assert.match(guide, /fundlix demo --case document-compare/);
   assert.match(guide, /fundlix demo --case career-break/);
+  assert.match(guide, /fundlix demo --case retirement-pause/);
 }
 const { cases } = json('demo', '--list');
 assert(Array.isArray(cases));
 assert(cases.includes('career-break'));
+assert(cases.includes('retirement-pause'));
 const example = cases.find((id) => id === 'document-compare');
 assert(example, 'The documented demo must be listed');
 const selected = json('demo', '--case', example);

@@ -92,6 +92,41 @@ try {
               ...evidence
             };
           }
+        ],
+        [
+          'retirement-pause',
+          async () => {
+            if (args.includes('--output'))
+              throw new Error(
+                'retirement-pause prints JSON only; redirect stdout to save the calculation.'
+              );
+            const { projectRetirementGap } =
+              await import('../../src/finance/planning/retirement-gap.mts');
+            const { syntheticRetirementExample } =
+              await import('../../src/finance/planning/retirement-example.mts');
+            const { input, source } = syntheticRetirementExample(true);
+            const steady = projectRetirementGap({ ...input, savingPause: undefined });
+            const paused = projectRetirementGap(input);
+            const summary = ({ paidSavingMonths, projectedPrincipalCents, gapCents }) => ({
+              paidSavingMonths,
+              projectedPrincipalCents,
+              gapCents
+            });
+            return {
+              status: 'completed',
+              mode: 'synthetic-calculation',
+              currency: paused.currency,
+              unit: paused.unit,
+              source,
+              requiredPrincipalCents: paused.requiredPrincipalCents,
+              steady: summary(steady),
+              paused: summary(paused),
+              monthlySavingCents: steady.contributionCents,
+              missedMonths: paused.pausedMonths,
+              extraGapCents: (BigInt(paused.gapCents) - BigInt(steady.gapCents)).toString(),
+              assumptions: paused.assumptions
+            };
+          }
         ]
       ]);
       await main(args.length ? args : ['--case', 'document-compare'], examples);
@@ -126,6 +161,7 @@ Try a synthetic example offline (no API key, database or model needed)
   fundlix demo --list
   fundlix demo --case document-compare
   fundlix demo --case career-break     How long can a fictional household pause work?
+  fundlix demo --case retirement-pause What if this household pauses retirement saving for a year?
 
 Ask can incur charges. Use ETF_OPENAI_API_KEY for the default project.
 Use --key-stdin only with a question file. Research results are JSON by default.`);
