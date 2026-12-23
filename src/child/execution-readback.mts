@@ -1,8 +1,8 @@
-import { PUBLICATION_BINDING } from '../artifacts/publication.mts';
+import { childBindings } from './binding-scope.mts';
+export { childBindings };
 import { childExecutionBinding, scope, select } from './execution-profile.mts';
 import type { ScopeInput, SelectedScope } from './execution-profile.mts';
 import type { State, Call, ToolResult, ChildFact } from '../session/contracts.mts';
-import type { Bindings } from '../session/definition.mts';
 import type { HostSnapshot } from '../tools/host-contract.mts';
 import { validateRuntimeCheckpoint } from '../runtime/checkpoint.mts';
 import { childMethodQuestion } from './method-prompt.mts';
@@ -55,13 +55,6 @@ const canonical = (v: unknown) =>
       : x
   );
 const taskId = (callId: string) => 'execution-' + sha256(callId).slice(0, 48);
-// All authority stays in the admitted parent. Main-only adapters are not Child capabilities.
-export function childBindings(bindings: Bindings) {
-  return {
-    ...bindings,
-    adapters: bindings.adapters.filter((b) => canonical(b) !== canonical(PUBLICATION_BINDING))
-  };
-}
 export function parentAuthority(parent: ChildRun, selected: SelectedScope) {
   validateRuntimeCheckpoint(parent.snapshot, parent.definition);
   if (
