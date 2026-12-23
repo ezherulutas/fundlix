@@ -56,6 +56,7 @@ for (const file of [
   'fixtures/fund-observations.v1.json',
   'fixtures/comparison-table.json',
   'fixtures/wealth-life/career-break.json',
+  'fixtures/wealth-life/reference-cases.v1.json',
   'fixtures/local-pdf.json',
   'fixtures/skills/compare/SKILL.md',
   'fixtures/skills/compare/checklist.txt',
