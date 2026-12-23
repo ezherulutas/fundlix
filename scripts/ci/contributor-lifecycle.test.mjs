@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { pullIssueRefs, runLifecycle } from './contributor-lifecycle.mjs'
+import { lifecycleResponse, pullIssueRefs, runLifecycle } from './contributor-lifecycle.mjs'
 
 const repository = 'hpoenixf/fundlix'
 const metadata = { full_name: repository, id: 1434437757, private: false }
@@ -79,6 +79,7 @@ function fixture(options = {}) {
       }
       const id = Number(/\/issues\/([0-9]+)\/comments$/u.exec(path)?.[1])
       assert.ok(known.has(id), path)
+      if (options.diagnosticWrite) return options.diagnosticWrite()
       if (options.unknownWrite) throw Error('lost write')
       const row = { user: bot, body: req.body.body, id: ++next, created_at }
       known.get(id).push(row)
@@ -100,6 +101,7 @@ function fixture(options = {}) {
     if (path === root + '/issues/17/timeline?per_page=100') return options.timeline ?? []
     if (path === root + '/issues/17') return liveIssue
     const id = Number(/\/issues\/([0-9]+)\/comments\?per_page=100$/u.exec(path)?.[1])
+    if (id === 50 && writes.length && options.diagnosticRead) return options.diagnosticRead()
     if (known.has(id)) return known.get(id)
     if (req.allowMissing) return null
     throw Error('Unexpected API read: ' + path)
@@ -336,6 +338,30 @@ test('uncertain POST is checked without a blind retry; a failed or unreadable up
   const unknown = fixture({ unknownWrite: true })
   await assert.rejects(unknown.pr(), /outcome unknown; no automatic retry/u)
   assert.equal(unknown.prPosts().length, 1)
+})
+
+test('single failed acknowledgement reports only whitelisted POST and reconciliation evidence', async () => {
+  const http = (status, id = 'BEEF:CAFE:1234', headers = {}) => () => lifecycleResponse(new Response(
+    'private body is never logged', { status, headers: { 'x-github-request-id': id, ...headers } }))
+  const interrupted = () => { throw new DOMException('sensitive request details', 'TimeoutError') }
+  for (const [write, read, outcome] of [
+    [http(403), () => [], 'rejected; no automatic retry; POST: HTTP 403 request=BEEF:CAFE:1234; readback: marker-absent'],
+    [http(429, 'not-safe-to-log', {'x-ratelimit-remaining':'0'}), () => null,
+      'rejected; no automatic retry; POST: HTTP 429 rate-limit-remaining=0; readback: incomplete-comments'],
+    [http(422), http(403, 'no/trace'), 'rejected; no automatic retry; POST: HTTP 422 request=BEEF:CAFE:1234; readback: HTTP 403'],
+    [http(503), interrupted, 'outcome unknown; no automatic retry; POST: HTTP 503 request=BEEF:CAFE:1234; readback: timeout-or-abort'],
+    [interrupted, () => [], 'outcome unknown; no automatic retry; POST: timeout-or-abort; readback: marker-absent'],
+    [() => ({id: 123}), () => [], 'outcome unknown; no automatic retry; POST: response-without-confirmed-comment; readback: marker-absent']
+  ]) {
+    let reconciliations = 0
+    const f = fixture({ diagnosticWrite: write, diagnosticRead: () => { reconciliations++; return read() } })
+    await assert.rejects(f.pr(), { message: 'GitHub contributor reply ' + outcome })
+    assert.equal(f.prPosts().length, 1)
+    assert.equal(reconciliations, 1)
+  }
+  const answered = fixture({diagnosticWrite: interrupted, diagnosticRead: () => [steward('Answered after we attempted')]})
+  assert.equal(await answered.pr(), 'already-replied')
+  assert.equal(answered.prPosts().length, 1)
 })
 
 test('fork metadata can only resolve one exact current PR, even when the run association is empty', async () => {
