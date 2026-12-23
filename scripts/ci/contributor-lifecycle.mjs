@@ -46,21 +46,50 @@ const isPublicIssue = (issue, id) => issue?.number === id && !issue.pull_request
   Array.isArray(issue.labels) && !issue.labels.some(x => typeof x?.name !== 'string' ||
     protectedIssue.has(x.name.toLowerCase()))
 
+class GitHubHttpFailure extends Error {
+  constructor(response) {
+    // Never log raw bodies, response messages, URLs, tokens or arbitrary header values.
+    const requestId = response.headers.get('x-github-request-id') ?? ''
+    const trace = /^[a-f0-9]{2,16}(?::[a-f0-9]{2,16}){2,6}$/iu.test(requestId) ? ' request=' + requestId : ''
+    const limit = response.headers.get('x-ratelimit-remaining') === '0' ? ' rate-limit-remaining=0' : ''
+    super('HTTP ' + response.status + trace + limit)
+    this.status = response.status
+  }
+}
+
+function replyDiagnostic(error) {
+  if (error instanceof GitHubHttpFailure) return error.message
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'timeout-or-abort'
+  if (error instanceof SyntaxError) return 'invalid-json'
+  return 'transport-or-unclassified'
+}
+
 async function postOnce(api, path, marker, body, alreadyHuman = () => false) {
   const comments = await api(commentPath(path), { complete: true })
   if (!Array.isArray(comments)) return 'unknown-comments'
   if (ownsMark(comments, marker) || alreadyHuman(comments)) return 'already-replied'
+  let write = 'response-without-confirmed-comment'
+  let rejected = false
   try {
     const result = await api(path + '/comments', {
       method: 'POST', body: { body: body + '\n\n' + marker }
     })
-    if (number(result?.id)) return 'replied'
-  } catch {
-    // Do not retry an uncertain write. Check if GitHub received it below.
+    if (number(result?.id) && ownsMark([result], marker)) return 'replied'
+  } catch (error) {
+    write = replyDiagnostic(error)
+    rejected = error instanceof GitHubHttpFailure && [400, 401, 403, 404, 410, 422, 429].includes(error.status)
   }
-  const readback = await api(commentPath(path), { complete: true })
-  if (ownsMark(readback, marker)) return 'reply-reconciled'
-  throw new Error('GitHub contributor reply outcome unknown; no automatic retry')
+  let read
+  try {
+    const readback = await api(commentPath(path), { complete: true })
+    if (ownsMark(readback, marker)) return 'reply-reconciled'
+    if (Array.isArray(readback) && alreadyHuman(readback)) return 'already-replied'
+    read = Array.isArray(readback) ? 'marker-absent' : 'incomplete-comments'
+  } catch (error) {
+    read = replyDiagnostic(error)
+  }
+  const outcome = rejected ? 'rejected' : 'outcome unknown'
+  throw new Error('GitHub contributor reply ' + outcome + '; no automatic retry; POST: ' + write + '; readback: ' + read)
 }
 
 function claimWithFreshFacts(result, claim, issue, comments) {
@@ -280,6 +309,14 @@ export async function runLifecycle(eventName, event, { repository, api, note, lo
   return 'ignored'
 }
 
+export async function lifecycleResponse(response, { allowMissing, complete } = {}) {
+  if (allowMissing && response.status === 404) return null
+  if (!response.ok) throw new GitHubHttpFailure(response)
+  if (complete && /rel="next"/u.test(response.headers.get('link') ?? '')) return null
+  const json = await response.json()
+  return complete && !Array.isArray(json) ? null : json
+}
+
 async function main() {
   const { GITHUB_EVENT_PATH, GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_STEP_SUMMARY } = process.env
   const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, 'utf8'))
@@ -296,11 +333,7 @@ async function main() {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(15_000)
     })
-    if (allowMissing && response.status === 404) return null
-    if (!response.ok) throw new Error('GitHub contributor lifecycle API returned HTTP ' + response.status)
-    if (complete && /rel="next"/u.test(response.headers.get('link') ?? '')) return null
-    const json = await response.json()
-    return complete && !Array.isArray(json) ? null : json
+    return lifecycleResponse(response, { allowMissing, complete })
   }
   const api = (path, options) => {
     if (!path.startsWith(apiRoot + '/') && !path.startsWith('/search/issues?'))
