@@ -23,11 +23,13 @@ In the source guide the first line looks up the published stable CLI. The guide 
 
 ## Find an offline example / 查找离线示例
 
-After installation, list the example IDs in the JSON `cases` array. Pick
+`fundlix demo --help` shows which question each example answers and which result fields to read.
+For the JSON list of all example IDs, use `fundlix demo --list`. Pick
 `document-compare` to compare synthetic documents offline. This example
 needs no API key, database or model.
 
-安装后，第一条命令会列出示例 ID，结果在 JSON 的 `cases` 数组中。
+安装后运行 `fundlix demo --help`，按问题选示例，也能看到要读哪些结果字段。
+`fundlix demo --list` 列出完整的示例 ID，结果在 JSON 的 `cases` 数组中。
 从中选取 `document-compare`，用第二条命令离线比较合成文档。
 这个示例无需 API 密钥、数据库或模型。
 

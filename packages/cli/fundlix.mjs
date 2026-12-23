@@ -8,6 +8,15 @@ import { isObservationRunId, observe, report } from './observation.mjs';
 
 class InvalidUsage extends Error {}
 
+const demoGuide = `Try a synthetic example offline (no API key, database or model needed)
+  fundlix demo --case career-break      # How long can this household pause work?
+  fundlix demo --case retirement-pause  # What changes if it skips a year of saving?
+  fundlix demo --case document-compare  # Compare two documents and save a local Run
+  fundlix demo --list                   # List all example IDs as JSON
+
+The two household examples print JSON only. For career-break, read maxMonths and
+firstFailure.failed. For retirement-pause, compare steady, paused and extraGapCents.`;
+
 const [command, ...args] = process.argv.slice(2);
 const jsonErrors =
   args.at(-1) === '--json' &&
@@ -65,6 +74,11 @@ try {
       );
       break;
     case 'demo': {
+      if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
+        console.log(demoGuide + '\n\nAdvanced agent options:');
+        await main(['--help']);
+        break;
+      }
       // This is a product example, not a capability of the pure Agent CLI.
       const examples = new Map([
         [
@@ -144,6 +158,7 @@ try {
       console.log(JSON.stringify({ version, node: process.version, data: hasData() }));
       break;
     case undefined:
+    case '-h':
     case '--help':
       console.log(`Fundlix CLI ${version}
   demo --list                          List example IDs as JSON
@@ -157,11 +172,7 @@ try {
   export ID CASE_ID CASE_VERSION RUBRIC_VERSION [--project DIR]
   research --help                      Advanced commands and Eval batch handoff
 
-Try a synthetic example offline (no API key, database or model needed)
-  fundlix demo --list
-  fundlix demo --case document-compare
-  fundlix demo --case career-break     How long can a fictional household pause work?
-  fundlix demo --case retirement-pause What if this household pauses retirement saving for a year?
+${demoGuide}
 
 Ask can incur charges. Use ETF_OPENAI_API_KEY for the default project.
 Use --key-stdin only with a question file. Research results are JSON by default.`);
