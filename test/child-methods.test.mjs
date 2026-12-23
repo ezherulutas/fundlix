@@ -28,13 +28,14 @@ async function harness(
     child,
     tools = ['source_check', 'read_page', 'read_result'],
     stale = false,
+    sessionClock = Date.now,
     arguments_ = { question: 'Compare differing conditions.' },
     rootLimits = { model: 20, tool: 20 }
   } = {}
 ) {
   await mkdir('test-output', { recursive: true });
   const dir = await mkdtemp(resolve('test-output/method-owned-'));
-  const store = await openSession({ directory: dir });
+  const store = await openSession({ directory: dir, clock: sessionClock });
   t.after(async () => {
     store.close();
     await rm(dir, { recursive: true, force: true });
@@ -151,7 +152,10 @@ test('20.child descriptor rejects unknown fields, hash changes and expanded tool
   );
 });
 test('20.child real second method reads more than legacy two pages and retains independent identity', async (t) => {
+  // This case verifies tool scope and receipts, not expiration of a one-second SQLite lease.
+  const leaseInstant = Date.now();
   const h = await harness(t, {
+    sessionClock: () => leaseInstant,
     child: ({ messages, tools }) => {
       assert.deepEqual(
         tools.map((x) => x.name),
@@ -172,7 +176,16 @@ test('20.child real second method reads more than legacy two pages and retains i
           };
     }
   });
-  assert.equal(h.result.status, 'completed');
+  assert.equal(
+    h.result.status,
+    'completed',
+    JSON.stringify({
+      code: h.result.code,
+      mainCalls: h.mainCalls,
+      childCalls: h.childCalls,
+      toolError: h.seen?.error
+    })
+  );
   assert.equal(h.childCalls, 4);
   assert.equal(h.seen.value.sources.length, 3);
   assert.equal(h.seen.value.child.methodDescriptor.id, 'claim-comparison');
