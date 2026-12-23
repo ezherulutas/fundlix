@@ -165,23 +165,48 @@ export async function reviewFundEvidence<C>(host: Host<C>, context: C, raw: unkn
   }
   const projection = portfolioLookThrough(input, versionId, reports);
   const total = projection.reconciliation.knownTotalCents;
-  const contributions = reports.flatMap((r) =>
+  const pieces = reports.flatMap((r) =>
     r.exposures.flatMap((e) => {
       const value = funds.get(r.fundCode)!.value;
-      return !value || !total
-        ? []
-        : [
-            {
-              fundCode: r.fundCode,
-              asOf: r.asOf,
-              disclosedOn: r.disclosedOn,
-              assetId: e.assetId,
-              withinFundBps: e.weightBps,
-              contributionBps: roundRatio(BigInt(value) * BigInt(e.weightBps), BigInt(total))
-            }
-          ];
+      if (!value || !total) return [];
+      const scaled = BigInt(value) * BigInt(e.weightBps);
+      return [
+        {
+          remainder: scaled % BigInt(total),
+          row: {
+            fundCode: r.fundCode,
+            asOf: r.asOf,
+            disclosedOn: r.disclosedOn,
+            assetId: e.assetId,
+            withinFundBps: e.weightBps,
+            contributionBps: Number(scaled / BigInt(total))
+          }
+        }
+      ];
     })
   );
+  // Allocate display rounding within each asset. The published projection already
+  // reconciles mapped, unmapped and undisclosed weights together to 10,000 bps.
+  const byAsset = new Map<string, typeof pieces>();
+  for (const piece of pieces) {
+    const group = byAsset.get(piece.row.assetId);
+    if (group) group.push(piece);
+    else byAsset.set(piece.row.assetId, [piece]);
+  }
+  for (const exposure of projection.status === 'unavailable' ? [] : projection.exposures) {
+    const group = byAsset.get(exposure.assetId);
+    if (!group) continue;
+    const extra = exposure.weightBps - group.reduce((sum, { row }) => sum + row.contributionBps, 0);
+    group.sort((a, b) =>
+      a.remainder === b.remainder
+        ? a.row.fundCode.localeCompare(b.row.fundCode)
+        : a.remainder > b.remainder
+          ? -1
+          : 1
+    );
+    for (const piece of group.slice(0, extra)) piece.row.contributionBps++;
+  }
+  const contributions = pieces.map(({ row }) => row);
   return {
     status: 'reviewed' as const,
     versionId,

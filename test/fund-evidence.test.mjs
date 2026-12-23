@@ -135,3 +135,33 @@ test('feeder legs, private source failures and later or ambiguous disclosures ca
   assert.deepEqual(missing.unmapped, ['000001', '000002']);
   assert.doesNotMatch(JSON.stringify(missing), /do not expose/);
 });
+
+test('displayed fund contributions reconcile to each stock without inflating partial coverage', async (t) => {
+  const { ledger, context, local, request } = await subject(t);
+  // 60% and 40% fund weights. Independently rounding 0.6 + 1.6 gave 3 bps
+  // instead of 2; 2.4 + 0.4 gave 2 instead of 3 for the second stock.
+  for (const [index, entry] of local.entries()) {
+    entry.report.holdings = ['DEMO:A', 'DEMO:B'].map((security, j) => ({
+      asset: 'stock',
+      security,
+      weightBps: index === j ? 1 : 4
+    }));
+  }
+  for (const evidence of [local, [...local].reverse()]) {
+    const result = await reviewFundEvidence({ ledger, local: evidence }, context, request);
+    assert.deepEqual(result.projection.exposures, [
+      { assetId: 'DEMO:B', weightBps: 3 },
+      { assetId: 'DEMO:A', weightBps: 2 }
+    ]);
+    assert.deepEqual(
+      result.contributions.map((r) => [r.assetId, r.fundCode, r.withinFundBps, r.contributionBps]),
+      [
+        ['DEMO:A', '000001', 1, 1],
+        ['DEMO:B', '000001', 4, 3],
+        ['DEMO:A', '000002', 4, 1],
+        ['DEMO:B', '000002', 1, 0]
+      ]
+    );
+    assert.equal(result.projection.coverage.undisclosedWithinMappedFundsBps, 9995);
+  }
+});
